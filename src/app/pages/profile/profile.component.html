@@ -1,0 +1,276 @@
+<div class="container py-4 page-shell">
+  <div class="row justify-content-center">
+    <div class="col-lg-7">
+      <div class="loading-spinner" *ngIf="loading">
+        <div class="spinner-border text-primary"></div>
+        <div class="mt-2">Loading profile...</div>
+      </div>
+
+      <div class="profile-header" *ngIf="!loading && profileUser">
+        <div class="profile-avatar-big">
+          <img
+            *ngIf="hasProfilePicture(profileUser)"
+            [src]="profileUser.profilePicUrl!"
+            [alt]="profileUser.fullName"
+            style="width:100%; height:100%; object-fit:cover; border-radius:50%"
+          >
+          <ng-container *ngIf="!hasProfilePicture(profileUser)">
+            {{ getInitial(profileUser.fullName || profileUser.username) }}
+          </ng-container>
+        </div>
+
+        <h4 class="mb-1 fw-bold" *ngIf="!editingBio">{{ profileUser.fullName }}</h4>
+        <div class="text-muted mb-1" *ngIf="!editingBio">&#64;{{ profileUser.username }}</div>
+        <div class="mb-2" *ngIf="!editingBio">
+          <span class="badge text-bg-secondary">{{ profileUser.role }}</span>
+        </div>
+        <div class="text-muted mb-3" style="font-size:0.9rem" *ngIf="profileUser.bio && !editingBio">
+          <ng-container *ngFor="let segment of getRichTextSegments(profileUser.bio)">
+            <ng-container [ngSwitch]="segment.type">
+              <span *ngSwitchCase="'text'">{{ segment.value }}</span>
+              <button *ngSwitchCase="'mention'" type="button" class="rich-link" (click)="onMentionClick(segment.value.slice(1))">
+                {{ segment.value }}
+              </button>
+              <button *ngSwitchCase="'hashtag'" type="button" class="rich-link" (click)="onHashtagClick(segment.value)">
+                {{ segment.value }}
+              </button>
+            </ng-container>
+          </ng-container>
+        </div>
+        <div class="text-muted mb-3" style="font-size:0.9rem" *ngIf="!profileUser.bio && !editingBio && isOwnProfile">
+          Add a short bio so people know more about you.
+        </div>
+
+        <div class="mb-3 w-100" style="max-width:520px; margin:0 auto" *ngIf="isOwnProfile && editingBio">
+          <input
+            class="form-control mb-3"
+            type="text"
+            maxlength="60"
+            [(ngModel)]="usernameDraft"
+            placeholder="Username"
+          >
+          <input
+            class="form-control mb-3"
+            type="email"
+            maxlength="120"
+            [(ngModel)]="emailDraft"
+            placeholder="Email address"
+          >
+          <input
+            class="form-control mb-3"
+            type="text"
+            maxlength="120"
+            [(ngModel)]="fullNameDraft"
+            placeholder="Your full name"
+          >
+          <textarea
+            class="form-control"
+            rows="4"
+            maxlength="500"
+            [(ngModel)]="bioDraft"
+            placeholder="Write your bio here..."
+          ></textarea>
+          <div class="d-flex justify-content-between align-items-center mt-2">
+            <small class="text-muted">
+              {{ usernameDraft.length }}/60 username,
+              {{ emailDraft.length }}/120 email,
+              {{ fullNameDraft.length }}/120 name,
+              {{ bioDraft.length }}/500 bio
+            </small>
+            <div class="d-flex gap-2">
+              <button class="btn btn-sm btn-outline-secondary" (click)="cancelEditBio()" [disabled]="profileSaveLoading">
+                Cancel
+              </button>
+              <button class="btn btn-sm btn-primary-cs" (click)="saveBio()" [disabled]="profileSaveLoading">
+                <span *ngIf="profileSaveLoading" class="spinner-border spinner-border-sm me-1"></span>
+                Save changes
+              </button>
+            </div>
+          </div>
+          <div class="text-danger small mt-2" *ngIf="profileError">{{ profileError }}</div>
+        </div>
+
+        <div class="d-flex justify-content-center gap-5 mb-4">
+          <div class="profile-stat">
+            <div class="profile-stat-num">{{ postCount }}</div>
+            <div class="profile-stat-label">Posts</div>
+          </div>
+          <div class="profile-stat" style="cursor:pointer" (click)="openConnections('followers')">
+            <div class="profile-stat-num">{{ followerCount }}</div>
+            <div class="profile-stat-label">Followers</div>
+          </div>
+          <div class="profile-stat" style="cursor:pointer" (click)="openConnections('following')">
+            <div class="profile-stat-num">{{ followingCount }}</div>
+            <div class="profile-stat-label">Following</div>
+          </div>
+        </div>
+
+        <div *ngIf="isOwnProfile && !editingBio" class="mb-3">
+          <div class="d-flex justify-content-center flex-wrap gap-2">
+            <label class="btn btn-sm btn-outline-secondary mb-0">
+              <i class="bi bi-camera me-1"></i>
+              {{ pictureUploadLoading ? 'Uploading...' : 'Change photo' }}
+              <input
+                type="file"
+                accept="image/*"
+                (change)="onProfilePictureSelected($event)"
+                [disabled]="pictureUploadLoading"
+                hidden
+              >
+            </label>
+            <button class="btn btn-sm btn-outline-secondary" (click)="startEditBio()">
+              <i class="bi bi-pencil-square me-1"></i>
+              Edit profile
+            </button>
+          </div>
+          <div class="small text-muted mt-2" *ngIf="selectedProfilePictureName">
+            Selected: {{ selectedProfilePictureName }}
+          </div>
+          <div class="text-danger small mt-2" *ngIf="profileError">{{ profileError }}</div>
+        </div>
+
+        <div *ngIf="!isOwnProfile">
+          <button
+            class="btn btn-primary-cs px-5"
+            (click)="toggleFollow()"
+            [disabled]="followLoading"
+          >
+            <span *ngIf="followLoading">
+              <span class="spinner-border spinner-border-sm"></span>
+            </span>
+            <span *ngIf="!followLoading">
+              <i class="bi me-1"
+                [class.bi-person-check-fill]="isFollowing"
+                [class.bi-person-plus-fill]="!isFollowing">
+              </i>
+              {{ isFollowing ? 'Following' : 'Follow' }}
+            </span>
+          </button>
+          <div class="text-muted small mt-2" *ngIf="!isLoggedIn()">
+            Login required to follow users.
+          </div>
+          <div class="d-flex justify-content-center gap-2 mt-3" *ngIf="canManageProfileRole()">
+            <button
+              *ngIf="profileUser.role !== 'ADMIN'"
+              class="btn btn-sm btn-outline-warning"
+              [disabled]="roleActionLoading"
+              (click)="makeAdmin()"
+            >
+              Make Admin
+            </button>
+            <button
+              *ngIf="profileUser.role === 'ADMIN'"
+              class="btn btn-sm btn-outline-secondary"
+              [disabled]="roleActionLoading"
+              (click)="removeAdmin()"
+            >
+              Remove Admin
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="isOwnProfile" class="text-muted" style="font-size:0.85rem">
+          <i class="bi bi-person-circle me-1"></i> This is your profile
+        </div>
+      </div>
+
+      <div *ngIf="!loading">
+        <div class="section-kicker mb-3 text-center">Posts</div>
+
+        <div class="empty-state text-center py-4 text-muted" *ngIf="posts.length === 0">
+          <i class="bi bi-journal-x" style="font-size:2.5rem"></i>
+          <div class="mt-2">No posts yet.</div>
+          <button class="btn btn-sm btn-primary-cs mt-3" (click)="goToFeed()" *ngIf="isOwnProfile">
+            Create your first post
+          </button>
+        </div>
+
+        <div class="post-card" *ngFor="let post of posts">
+          <div class="d-flex align-items-center gap-3 mb-2">
+            <div class="avatar overflow-hidden">
+              <img
+                *ngIf="hasProfilePicture(profileUser)"
+                [src]="profileUser?.profilePicUrl!"
+                [alt]="profileUser?.fullName || profileUser?.username"
+                style="width:100%; height:100%; object-fit:cover"
+              >
+              <ng-container *ngIf="!hasProfilePicture(profileUser)">
+                {{ getInitial(profileUser?.fullName || profileUser?.username) }}
+              </ng-container>
+            </div>
+            <div>
+              <div class="post-author">{{ profileUser?.fullName }}</div>
+              <div class="post-time">{{ formatTime(post.createdAt) }}</div>
+            </div>
+          </div>
+          <div class="post-content">
+            <ng-container *ngFor="let segment of getRichTextSegments(post.content)">
+              <ng-container [ngSwitch]="segment.type">
+                <span *ngSwitchCase="'text'">{{ segment.value }}</span>
+                <button *ngSwitchCase="'mention'" type="button" class="rich-link" (click)="onMentionClick(segment.value.slice(1))">
+                  {{ segment.value }}
+                </button>
+                <button *ngSwitchCase="'hashtag'" type="button" class="rich-link" (click)="onHashtagClick(segment.value)">
+                  {{ segment.value }}
+                </button>
+              </ng-container>
+            </ng-container>
+          </div>
+          <div class="post-actions">
+            <span class="action-btn" style="cursor:default">
+              <i class="bi bi-heart"></i> {{ post.likesCount }}
+            </span>
+            <span class="action-btn" style="cursor:default">
+              <i class="bi bi-chat-dots"></i> {{ post.commentsCount }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div
+        *ngIf="connectionsModalOpen"
+        class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
+        style="background:rgba(15, 23, 42, 0.45); z-index:1055; padding:16px"
+        (click)="closeConnections()"
+      >
+        <div
+          class="bg-white rounded-4 shadow-lg p-4"
+          style="width:min(100%, 520px); max-height:80vh; overflow:auto"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <div class="section-kicker mb-1">Connections</div>
+              <h5 class="mb-0">{{ connectionsTitle }}</h5>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" (click)="closeConnections()">Close</button>
+          </div>
+
+          <div class="text-center py-4" *ngIf="connectionsLoading">
+            <div class="spinner-border text-primary"></div>
+          </div>
+
+          <div class="text-center text-muted py-4" *ngIf="!connectionsLoading && connections.length === 0">
+            No users to show.
+          </div>
+
+          <div
+            *ngFor="let connection of connections"
+            class="d-flex align-items-start gap-3 py-3 border-bottom"
+            style="cursor:pointer"
+            (click)="goToConnectionProfile(connection.userId)"
+          >
+            <div class="avatar avatar-sm">
+              {{ getInitial(connection.fullName || connection.username) }}
+            </div>
+            <div class="flex-grow-1">
+              <div class="fw-semibold">{{ connection.fullName || connection.username || ('User #' + connection.userId) }}</div>
+              <div class="text-muted small" *ngIf="connection.username">&#64;{{ connection.username }}</div>
+              <div class="small mt-1" *ngIf="connection.bio">{{ connection.bio }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

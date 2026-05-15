@@ -1,0 +1,171 @@
+<div class="auth-container">
+  <div class="auth-card">
+    <div class="auth-logo">ConnectSphere</div>
+    <div class="auth-subtitle" *ngIf="viewMode === 'login'">
+      {{ loginMode === 'admin' ? 'Sign in as admin' : 'Sign in to your account' }}
+    </div>
+    <div class="auth-subtitle" *ngIf="viewMode === 'forgot'">Forgot password</div>
+    <div class="auth-subtitle" *ngIf="viewMode === 'reset'">Set a new password</div>
+
+    <div class="btn-group w-100 mt-3" role="group" aria-label="Login mode" *ngIf="viewMode === 'login'">
+      <button
+        type="button"
+        class="btn"
+        [ngClass]="loginMode === 'user' ? 'btn-primary-cs' : 'btn-outline-light'"
+        (click)="switchMode('user')"
+      >
+        User Login
+      </button>
+      <button
+        type="button"
+        class="btn"
+        [ngClass]="loginMode === 'admin' ? 'btn-primary-cs' : 'btn-outline-light'"
+        (click)="switchMode('admin')"
+      >
+        Admin Login
+      </button>
+    </div>
+
+    <div class="error-msg" *ngIf="errorMsg">{{ errorMsg }}</div>
+    <div class="success-msg mt-3" *ngIf="successMsg">{{ successMsg }}</div>
+    <div class="success-msg mt-3" *ngIf="viewMode === 'login' && loginMode === 'admin'">
+      Default admin email: <strong>admin&#64;connectsphere.local</strong>
+      <br />
+      Default password: <strong>Admin&#64;12345</strong>
+    </div>
+
+    <div class="mt-3" *ngIf="viewMode === 'login'">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Email</label>
+        <input
+          type="email"
+          class="form-control"
+          placeholder="you@example.com"
+          [(ngModel)]="email"
+          (keyup.enter)="onLogin()"
+        />
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label fw-semibold">Password</label>
+        <input
+          type="password"
+          class="form-control"
+          placeholder="Your password"
+          [(ngModel)]="password"
+          (keyup.enter)="onLogin()"
+        />
+      </div>
+
+      <div class="text-end mb-4" *ngIf="loginMode === 'user'">
+        <a href="#" (click)="$event.preventDefault(); switchViewMode('forgot')">Forgot password?</a>
+      </div>
+
+      <button
+        class="btn btn-primary-cs w-100"
+        (click)="onLogin()"
+        [disabled]="loading"
+      >
+        <span *ngIf="loading">
+          <span class="spinner-border spinner-border-sm me-2"></span>Signing in...
+        </span>
+        <span *ngIf="!loading">Sign In</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-outline-light w-100 mt-3"
+        (click)="onGoogleLogin()"
+        [disabled]="loading || loginMode === 'admin'"
+      >
+        Continue with Google
+      </button>
+    </div>
+
+    <div class="mt-3" *ngIf="viewMode === 'forgot'">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Registered email</label>
+        <input
+          type="email"
+          class="form-control"
+          placeholder="you@example.com"
+          [(ngModel)]="email"
+          (keyup.enter)="onForgotPassword()"
+        />
+      </div>
+
+      <button
+        class="btn btn-primary-cs w-100"
+        (click)="onForgotPassword()"
+        [disabled]="loading"
+      >
+        <span *ngIf="loading">
+          <span class="spinner-border spinner-border-sm me-2"></span>Sending link...
+        </span>
+        <span *ngIf="!loading">Send reset link</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-outline-light w-100 mt-3"
+        (click)="switchViewMode('login')"
+        [disabled]="loading"
+      >
+        Back to login
+      </button>
+    </div>
+
+    <div class="mt-3" *ngIf="viewMode === 'reset'">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">New password</label>
+        <input
+          type="password"
+          class="form-control"
+          placeholder="Minimum 8 characters"
+          [(ngModel)]="newPassword"
+        />
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label fw-semibold">Confirm password</label>
+        <input
+          type="password"
+          class="form-control"
+          placeholder="Re-enter password"
+          [(ngModel)]="confirmPassword"
+          (keyup.enter)="onResetPassword()"
+        />
+      </div>
+
+      <button
+        class="btn btn-primary-cs w-100"
+        (click)="onResetPassword()"
+        [disabled]="loading"
+      >
+        <span *ngIf="loading">
+          <span class="spinner-border spinner-border-sm me-2"></span>Updating password...
+        </span>
+        <span *ngIf="!loading">Reset password</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-outline-light w-100 mt-3"
+        (click)="switchViewMode('login')"
+        [disabled]="loading"
+      >
+        Back to login
+      </button>
+    </div>
+
+    <div class="text-center mt-4 auth-link-row" *ngIf="viewMode === 'login'">
+      <ng-container *ngIf="loginMode === 'user'; else adminHint">
+        Don't have an account?
+        <a routerLink="/register">Create one</a>
+      </ng-container>
+      <ng-template #adminHint>
+        Admin account backend startup par auto-create hota hai.
+      </ng-template>
+    </div>
+  </div>
+</div>

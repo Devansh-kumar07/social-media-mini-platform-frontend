@@ -1,0 +1,140 @@
+<div class="container py-4 page-shell">
+  <div class="row justify-content-center">
+    <div class="col-lg-7">
+      <div class="feed-header-card mb-4">
+        <div>
+          <div class="section-kicker">Explore</div>
+          <h4 class="section-title mb-1"><i class="bi bi-search me-2"></i>Search</h4>
+          <p class="section-subtitle mb-0">Find creators, conversations, and posts quickly.</p>
+        </div>
+        <div class="d-flex gap-2 feed-toggle">
+          <button class="btn btn-sm"
+            [class.btn-primary-cs]="searchMode === 'users'"
+            [class.btn-outline-secondary]="searchMode !== 'users'"
+            (click)="switchMode('users')">
+            <i class="bi bi-people-fill me-1"></i> Users
+          </button>
+          <button class="btn btn-sm"
+            [class.btn-primary-cs]="searchMode === 'posts'"
+            [class.btn-outline-secondary]="searchMode !== 'posts'"
+            (click)="switchMode('posts')">
+            <i class="bi bi-file-text-fill me-1"></i> Posts
+          </button>
+        </div>
+      </div>
+
+      <div class="input-group mb-4 search-shell">
+        <input
+          type="text"
+          class="form-control"
+          [placeholder]="searchMode === 'users' ? 'Search by name or username...' : 'Search posts by keyword...'"
+          [(ngModel)]="query"
+          (keyup.enter)="onSearch()"
+          style="border-radius: 10px 0 0 10px"
+        />
+        <button class="btn btn-primary-cs" (click)="onSearch()" [disabled]="loading"
+          style="border-radius: 0 10px 10px 0; min-width:80px">
+          <span *ngIf="loading"><span class="spinner-border spinner-border-sm"></span></span>
+          <span *ngIf="!loading"><i class="bi bi-search"></i></span>
+        </button>
+      </div>
+
+      <div *ngIf="searchMode === 'users'">
+        <div *ngIf="hasSearched && userResults.length === 0 && !loading"
+          class="empty-state text-center text-muted py-4">
+          <i class="bi bi-person-x" style="font-size:2.5rem"></i>
+          <div class="mt-2">No users found for "{{ query }}"</div>
+        </div>
+
+        <div class="search-user-card" *ngFor="let user of userResults"
+          style="cursor:pointer" (click)="goToProfile(user.userId)">
+          <div class="avatar overflow-hidden">
+            <img
+              *ngIf="hasImageAvatar(user.profilePicUrl)"
+              [src]="user.profilePicUrl!"
+              [alt]="user.fullName || user.username"
+              style="width:100%; height:100%; object-fit:cover; border-radius:50%"
+            >
+            <ng-container *ngIf="!hasImageAvatar(user.profilePicUrl)">
+              {{ getInitial(user.fullName || user.username) }}
+            </ng-container>
+          </div>
+          <div>
+            <div class="fw-bold">{{ user.fullName || user.username }}</div>
+            <div class="text-muted" style="font-size:0.85rem">&#64;{{ user.username }}</div>
+            <div class="small text-muted" *ngIf="user.role">{{ user.role }}</div>
+          </div>
+          <div class="ms-auto d-flex align-items-center gap-2">
+            <button
+              *ngIf="isAdmin() && user.role !== 'ADMIN'"
+              type="button"
+              class="btn btn-sm btn-outline-warning"
+              [disabled]="roleActionLoadingUserId === user.userId"
+              (click)="makeAdmin(user, $event)"
+            >
+              Make Admin
+            </button>
+            <button
+              *ngIf="isAdmin() && user.role === 'ADMIN'"
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              [disabled]="roleActionLoadingUserId === user.userId"
+              (click)="removeAdmin(user, $event)"
+            >
+              Remove Admin
+            </button>
+            <i class="bi bi-chevron-right text-muted"></i>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="searchMode === 'posts'">
+        <div *ngIf="hasSearched && postResults.length === 0 && !loading"
+          class="empty-state text-center text-muted py-4">
+          <i class="bi bi-file-earmark-x" style="font-size:2.5rem"></i>
+          <div class="mt-2">No posts found for "{{ query }}"</div>
+        </div>
+
+        <div class="post-card" *ngFor="let post of postResults"
+          style="cursor:pointer" (click)="goToProfile(post.authorId)">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <div class="avatar avatar-sm overflow-hidden">
+              <img
+                *ngIf="hasImageAvatar(post.authorProfilePicUrl)"
+                [src]="post.authorProfilePicUrl!"
+                [alt]="post.authorName || ('User #' + post.authorId)"
+                style="width:100%; height:100%; object-fit:cover; border-radius:50%"
+              >
+              <ng-container *ngIf="!hasImageAvatar(post.authorProfilePicUrl)">
+                {{ getInitial(post.authorName || 'U') }}
+              </ng-container>
+            </div>
+            <div class="text-muted" style="font-size:0.85rem">
+              {{ post.authorName || ('User #' + post.authorId) }}
+            </div>
+          </div>
+          <div class="post-content">
+            <ng-container *ngFor="let segment of getRichTextSegments(post.content)">
+              <ng-container [ngSwitch]="segment.type">
+                <span *ngSwitchCase="'text'">{{ segment.value }}</span>
+                <button *ngSwitchCase="'mention'" type="button" class="rich-link" (click)="onMentionClick(segment.value.slice(1), $event)">
+                  {{ segment.value }}
+                </button>
+                <button *ngSwitchCase="'hashtag'" type="button" class="rich-link" (click)="onHashtagClick(segment.value, $event)">
+                  {{ segment.value }}
+                </button>
+              </ng-container>
+            </ng-container>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="!hasSearched" class="empty-state text-center text-muted py-5">
+        <i class="bi bi-search" style="font-size:3rem; opacity:0.3"></i>
+        <div class="mt-3">
+          Type something and press Enter or click Search
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

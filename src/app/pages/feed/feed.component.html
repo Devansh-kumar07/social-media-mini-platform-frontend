@@ -1,0 +1,534 @@
+<div class="container py-4 page-shell">
+  <div class="row">
+    <div class="col-lg-7 col-md-12">
+      <div class="feed-header-card mb-3">
+        <div>
+          <div class="section-kicker">Your daily feed</div>
+          <h4 class="section-title mb-1">Discover what's happening</h4>
+          <p class="section-subtitle mb-0">A darker, cleaner social feed inspired by Instagram's vibe.</p>
+        </div>
+        <div class="d-flex gap-2 feed-toggle">
+          <button class="btn btn-sm"
+            [class.btn-primary-cs]="feedMode === 'public'"
+            [class.btn-outline-secondary]="feedMode !== 'public'"
+            (click)="switchFeed('public')">
+            <i class="bi bi-globe2 me-1"></i> Public
+          </button>
+          <button class="btn btn-sm"
+            [class.btn-primary-cs]="feedMode === 'personal'"
+            [class.btn-outline-secondary]="feedMode !== 'personal'"
+            [disabled]="!isLoggedIn()"
+            (click)="switchFeed('personal')">
+            <i class="bi bi-people-fill me-1"></i> Following
+          </button>
+        </div>
+      </div>
+
+      <div class="stories-card mb-3">
+        <div class="section-kicker mb-2">Stories</div>
+        <div class="stories-strip instagram-strip">
+          <label class="story-bubble story-bubble-create" [style.cursor]="isLoggedIn() ? 'pointer' : 'not-allowed'">
+            <div class="story-ring story-ring-create">
+              <span class="story-plus overflow-hidden">
+                <img
+                  *ngIf="currentUser?.profilePicUrl"
+                  [src]="currentUser?.profilePicUrl!"
+                  [alt]="currentUser?.fullName || currentUser?.username"
+                  style="width:100%; height:100%; object-fit:cover; border-radius:50%"
+                >
+                <i *ngIf="!currentUser?.profilePicUrl" class="bi bi-plus-lg"></i>
+              </span>
+            </div>
+            <div class="story-name">{{ isLoggedIn() ? 'Your story' : 'Login to add story' }}</div>
+            <input type="file" accept="image/*,video/*" (change)="onStorySelected($event)" hidden>
+          </label>
+
+          <div class="story-bubble story-bubble-clickable" *ngFor="let story of stories" (click)="openStory(story)">
+            <div class="story-ring">
+              <img *ngIf="story.mediaType === 'image'" [src]="story.mediaUrl" alt="Story media">
+              <video *ngIf="story.mediaType === 'video'" [src]="story.mediaUrl" muted></video>
+            </div>
+            <div class="story-name d-flex align-items-center justify-content-center gap-1">
+              <span>{{ story.authorName }}</span>
+              <button
+                *ngIf="story.authorId === currentUser?.userId"
+                class="btn btn-sm btn-link text-danger p-0"
+                type="button"
+                title="Delete story"
+                (click)="deleteStory(story, $event)"
+              >
+                <i class="bi bi-trash3"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="story-preview-card mt-3" *ngIf="selectedStoryPreview">
+          <img *ngIf="selectedStoryPreview.type === 'image'" [src]="selectedStoryPreview.url" alt="Story preview">
+          <video *ngIf="selectedStoryPreview.type === 'video'" [src]="selectedStoryPreview.url" controls></video>
+          <div class="story-caption-box">
+            <textarea
+              class="create-post-input story-caption-input"
+              rows="2"
+              placeholder="Add a caption to your story..."
+              [(ngModel)]="storyCaption"
+              maxlength="180"
+            ></textarea>
+            <small class="composer-meta">{{ storyCaption.length }}/180 characters</small>
+          </div>
+          <div class="story-preview-actions">
+            <button class="btn btn-primary-cs btn-sm" (click)="addStory()" [disabled]="uploadingStory">Add Story</button>
+            <button class="btn btn-outline-secondary btn-sm" (click)="selectedStoryPreview = null; selectedStoryFile = null; storyCaption = ''">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="create-post-box" [class.opacity-75]="!isLoggedIn()">
+        <div class="d-flex gap-3 align-items-start">
+          <div class="avatar overflow-hidden">
+            <img
+              *ngIf="currentUser?.profilePicUrl"
+              [src]="currentUser?.profilePicUrl!"
+              [alt]="currentUser?.fullName || currentUser?.username"
+              style="width:100%; height:100%; object-fit:cover"
+            >
+            <ng-container *ngIf="!currentUser?.profilePicUrl">
+              {{ getInitial(currentUser?.fullName || currentUser?.username) }}
+            </ng-container>
+          </div>
+          <div class="flex-grow-1">
+            <textarea
+              class="create-post-input"
+              rows="3"
+              [placeholder]="isLoggedIn() ? 'Share something with your circle...' : 'Login to create a post...'"
+              [(ngModel)]="newPostContent"
+              [disabled]="creatingPost || !isLoggedIn()"
+            ></textarea>
+
+            <div class="composer-toolbar mt-3">
+              <label class="media-picker-chip">
+                <i class="bi bi-image me-2"></i>
+                Add photo/video
+                <input type="file" accept="image/*,video/*" multiple (change)="onMediaSelected($event)" hidden>
+              </label>
+              <small class="composer-meta">Text, image, video ya dono ek saath post kar sakte ho.</small>
+            </div>
+
+            <div class="post-carousel mt-3" *ngIf="selectedMediaPreviews.length > 0">
+              <div class="post-carousel-frame preview-carousel-frame">
+                <ng-container *ngFor="let media of selectedMediaPreviews; let i = index">
+                  <img
+                    *ngIf="media.type === 'image' && selectedMediaIndex === i"
+                    [src]="media.url"
+                    alt="Selected media preview"
+                    class="post-carousel-media"
+                  >
+                  <video
+                    *ngIf="media.type === 'video' && selectedMediaIndex === i"
+                    [src]="media.url"
+                    controls
+                    class="post-carousel-media"
+                  ></video>
+                </ng-container>
+                <button
+                  *ngIf="hasMultipleSelectedMedia()"
+                  type="button"
+                  class="carousel-nav carousel-nav-prev"
+                  (click)="previousSelectedMedia()"
+                >
+                  <i class="bi bi-chevron-left"></i>
+                </button>
+                <button
+                  *ngIf="hasMultipleSelectedMedia()"
+                  type="button"
+                  class="carousel-nav carousel-nav-next"
+                  (click)="nextSelectedMedia()"
+                >
+                  <i class="bi bi-chevron-right"></i>
+                </button>
+                <button type="button" class="media-remove-btn" (click)="removeSelectedMedia(selectedMediaIndex)">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </div>
+              <div class="carousel-dots" *ngIf="hasMultipleSelectedMedia()">
+                <button
+                  type="button"
+                  class="carousel-dot"
+                  *ngFor="let media of selectedMediaPreviews; let i = index"
+                  [class.active]="selectedMediaIndex === i"
+                  (click)="setSelectedMediaIndex(i)"
+                ></button>
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-2">
+              <small class="composer-meta">{{ newPostContent.length }}/500 characters</small>
+              <button
+                class="btn btn-primary-cs btn-sm px-4"
+                (click)="createPost()"
+                [disabled]="!isLoggedIn() || !canSubmitPost() || creatingPost"
+              >
+                <span *ngIf="creatingPost">
+                  <span class="spinner-border spinner-border-sm"></span>
+                </span>
+                <span *ngIf="!creatingPost">
+                  <i class="bi bi-send-fill me-1"></i> Post
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="loading-spinner" *ngIf="loadingFeed && posts.length === 0">
+        <div class="spinner-border text-primary"></div>
+        <div class="mt-2">Loading posts...</div>
+      </div>
+
+      <div class="empty-state text-center py-5 text-muted" *ngIf="!loadingFeed && posts.length === 0">
+        <i class="bi bi-journal-x" style="font-size:3rem"></i>
+        <div class="mt-2">
+          <span *ngIf="feedMode === 'public'">No posts yet. Be the first to post!</span>
+          <span *ngIf="feedMode === 'personal'">Follow some users to see their posts here.</span>
+        </div>
+      </div>
+
+      <div *ngFor="let post of posts">
+        <div class="post-card">
+          <div class="d-flex align-items-center gap-3">
+            <div class="avatar" style="cursor:pointer" (click)="goToProfile(post.authorId)">
+              <img
+                *ngIf="hasImageAvatar(post.authorProfilePicUrl)"
+                [src]="post.authorProfilePicUrl!"
+                [alt]="post.authorName || ('User #' + post.authorId)"
+                style="width:100%; height:100%; object-fit:cover; border-radius:50%"
+              >
+              <ng-container *ngIf="!hasImageAvatar(post.authorProfilePicUrl)">
+                {{ getAuthorInitial(post) }}
+              </ng-container>
+            </div>
+            <div class="flex-grow-1">
+              <div class="post-author" style="cursor:pointer" (click)="goToProfile(post.authorId)">
+                {{ post.authorName || 'User #' + post.authorId }}
+              </div>
+              <div class="post-time">{{ formatTime(post.createdAt) }}</div>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2"
+              *ngIf="isMyPost(post)"
+              (click)="startEditPost(post)"
+              title="Edit post">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-danger py-0 px-2"
+              *ngIf="isMyPost(post)"
+              (click)="deletePost(post)"
+              title="Delete post">
+              <i class="bi bi-trash"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-warning py-0 px-2"
+              *ngIf="canAdminModeratePost(post) && !isMyPost(post)"
+              (click)="adminDeletePost(post)"
+              title="Admin remove post">
+              <i class="bi bi-shield-x"></i>
+            </button>
+          </div>
+
+          <div *ngIf="editingPostId === post.postId" class="edit-post-box mt-3">
+            <textarea
+              class="create-post-input"
+              rows="3"
+              [(ngModel)]="editPostContent"
+              [disabled]="savingEdit"
+            ></textarea>
+            <div class="d-flex justify-content-end gap-2 mt-2">
+              <button class="btn btn-outline-secondary btn-sm" (click)="cancelEditPost()">Cancel</button>
+              <button class="btn btn-primary-cs btn-sm" (click)="saveEditPost(post)" [disabled]="savingEdit">
+                Save
+              </button>
+            </div>
+          </div>
+
+          <div class="post-content" *ngIf="editingPostId !== post.postId && post.content">
+            <ng-container *ngFor="let segment of getRichTextSegments(post.content)">
+              <ng-container [ngSwitch]="segment.type">
+                <span *ngSwitchCase="'text'">{{ segment.value }}</span>
+                <button *ngSwitchCase="'mention'" type="button" class="rich-link" (click)="onMentionClick(segment.value.slice(1), $event)">
+                  {{ segment.value }}
+                </button>
+                <button *ngSwitchCase="'hashtag'" type="button" class="rich-link" (click)="onHashtagClick(segment.value, $event)">
+                  {{ segment.value }}
+                </button>
+              </ng-container>
+            </ng-container>
+          </div>
+
+          <div class="post-carousel" *ngIf="post.mediaUrls?.length && getActivePostMedia(post) as activeMediaUrl">
+            <div class="post-carousel-frame">
+              <img *ngIf="getActivePostMediaType(post) === 'image'" [src]="activeMediaUrl" alt="Post media" class="post-carousel-media">
+              <video
+                *ngIf="getActivePostMediaType(post) === 'video'"
+                #feedVideo
+                [src]="activeMediaUrl"
+                [attr.data-post-id]="post.postId"
+                controls
+                playsinline
+                class="post-carousel-media"
+                (play)="onFeedVideoPlay(post.postId)"
+              ></video>
+              <button
+                *ngIf="hasMultiplePostMedia(post)"
+                type="button"
+                class="carousel-nav carousel-nav-prev"
+                (click)="previousPostMedia(post)"
+              >
+                <i class="bi bi-chevron-left"></i>
+              </button>
+              <button
+                *ngIf="hasMultiplePostMedia(post)"
+                type="button"
+                class="carousel-nav carousel-nav-next"
+                (click)="nextPostMedia(post)"
+              >
+                <i class="bi bi-chevron-right"></i>
+              </button>
+            </div>
+            <div class="carousel-dots" *ngIf="hasMultiplePostMedia(post)">
+              <button
+                type="button"
+                class="carousel-dot"
+                *ngFor="let mediaUrl of post.mediaUrls; let i = index"
+                [class.active]="(post.currentMediaIndex || 0) === i"
+                (click)="setPostMediaIndex(post, i)"
+              ></button>
+            </div>
+          </div>
+
+          <div class="post-actions">
+            <button class="action-btn" [class.liked]="post.likedByMe" (click)="toggleLike(post)">
+              <i class="bi" [class.bi-heart-fill]="post.likedByMe" [class.bi-heart]="!post.likedByMe"></i>
+              {{ post.likesCount }}
+            </button>
+            <button class="action-btn" (click)="toggleComments(post)">
+              <i class="bi bi-chat-dots"></i>
+              {{ post.commentsCount }}
+            </button>
+          </div>
+
+          <div class="comment-box" *ngIf="post.showComments">
+            <div class="d-flex gap-2 mb-3" *ngIf="isLoggedIn(); else guestCommentPrompt">
+              <div class="avatar avatar-sm overflow-hidden">
+                <img
+                  *ngIf="currentUser?.profilePicUrl"
+                  [src]="currentUser?.profilePicUrl!"
+                  [alt]="currentUser?.fullName || currentUser?.username"
+                  style="width:100%; height:100%; object-fit:cover; border-radius:50%"
+                >
+                <ng-container *ngIf="!currentUser?.profilePicUrl">
+                  {{ getInitial(currentUser?.fullName || currentUser?.username) }}
+                </ng-container>
+              </div>
+              <div class="flex-grow-1 d-flex gap-2">
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  placeholder="Write a comment..."
+                  [(ngModel)]="post.newComment"
+                  (keyup.enter)="submitComment(post)"
+                  style="border-radius:20px"
+                />
+                <button
+                  class="btn btn-primary-cs btn-sm px-3"
+                  (click)="submitComment(post)"
+                  [disabled]="!post.newComment?.trim() || post.loadingComment"
+                >
+                  <i class="bi bi-send"></i>
+                </button>
+              </div>
+            </div>
+
+            <ng-template #guestCommentPrompt>
+              <div class="text-center text-muted py-2">
+                <small>Login to write a comment.</small>
+              </div>
+            </ng-template>
+
+            <div class="comment-item" *ngFor="let comment of post.comments">
+              <div class="avatar avatar-sm overflow-hidden" style="cursor:pointer" (click)="goToProfile(comment.authorId)">
+                <img
+                  *ngIf="hasImageAvatar(getCommentAuthorProfilePic(comment))"
+                  [src]="getCommentAuthorProfilePic(comment)!"
+                  [alt]="getCommentAuthorName(comment)"
+                  style="width:100%; height:100%; object-fit:cover; border-radius:50%"
+                >
+                <ng-container *ngIf="!hasImageAvatar(getCommentAuthorProfilePic(comment))">
+                  {{ getInitial(getCommentAuthorName(comment)) }}
+                </ng-container>
+              </div>
+              <div class="comment-bubble">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                  <div class="comment-author">{{ getCommentAuthorName(comment) }}</div>
+                  <button
+                    *ngIf="canAdminModerateComment(comment)"
+                    class="btn btn-sm btn-outline-warning py-0 px-2"
+                    type="button"
+                    title="Admin remove comment"
+                    (click)="adminDeleteComment(post, comment)"
+                  >
+                    <i class="bi bi-shield-x"></i>
+                  </button>
+                </div>
+                <div class="comment-text">
+                  <ng-container *ngFor="let segment of getRichTextSegments(comment.content)">
+                    <ng-container [ngSwitch]="segment.type">
+                      <span *ngSwitchCase="'text'">{{ segment.value }}</span>
+                      <button *ngSwitchCase="'mention'" type="button" class="rich-link" (click)="onMentionClick(segment.value.slice(1), $event)">
+                        {{ segment.value }}
+                      </button>
+                      <button *ngSwitchCase="'hashtag'" type="button" class="rich-link" (click)="onHashtagClick(segment.value, $event)">
+                        {{ segment.value }}
+                      </button>
+                    </ng-container>
+                  </ng-container>
+                </div>
+
+                <div *ngFor="let reply of comment.replies" class="mt-2 ms-2 d-flex gap-2">
+                  <div class="avatar avatar-sm overflow-hidden">
+                    <img
+                      *ngIf="hasImageAvatar(getCommentAuthorProfilePic(reply))"
+                      [src]="getCommentAuthorProfilePic(reply)!"
+                      [alt]="getCommentAuthorName(reply)"
+                      style="width:100%; height:100%; object-fit:cover; border-radius:50%"
+                    >
+                    <ng-container *ngIf="!hasImageAvatar(getCommentAuthorProfilePic(reply))">
+                      {{ getInitial(getCommentAuthorName(reply)) }}
+                    </ng-container>
+                  </div>
+                  <div class="comment-bubble">
+                    <div class="comment-author">{{ getCommentAuthorName(reply) }}</div>
+                    <div class="comment-text">
+                      <ng-container *ngFor="let segment of getRichTextSegments(reply.content)">
+                        <ng-container [ngSwitch]="segment.type">
+                          <span *ngSwitchCase="'text'">{{ segment.value }}</span>
+                          <button *ngSwitchCase="'mention'" type="button" class="rich-link" (click)="onMentionClick(segment.value.slice(1), $event)">
+                            {{ segment.value }}
+                          </button>
+                          <button *ngSwitchCase="'hashtag'" type="button" class="rich-link" (click)="onHashtagClick(segment.value, $event)">
+                            {{ segment.value }}
+                          </button>
+                        </ng-container>
+                      </ng-container>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="text-center text-muted" *ngIf="post.comments!.length === 0">
+              <small>No comments yet.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-center my-4" *ngIf="hasMore && !loadingFeed">
+        <button class="btn btn-outline-secondary" (click)="loadFeed()">
+          <i class="bi bi-arrow-down-circle me-1"></i> Load More
+        </button>
+      </div>
+      <div class="text-center text-muted my-4" *ngIf="!hasMore && posts.length > 0">
+        <small>You've seen all posts!</small>
+      </div>
+    </div>
+
+    <div class="col-lg-4 offset-lg-1 d-none d-lg-block">
+      <div class="sidebar-card" *ngIf="currentUser">
+        <div class="sidebar-label">Profile</div>
+        <div class="d-flex align-items-center gap-3" style="cursor:pointer" (click)="goToProfile(currentUser.userId)">
+          <div class="avatar overflow-hidden">
+            <img
+              *ngIf="currentUser.profilePicUrl"
+              [src]="currentUser.profilePicUrl"
+              [alt]="currentUser.fullName || currentUser.username"
+              style="width:100%; height:100%; object-fit:cover"
+            >
+            <ng-container *ngIf="!currentUser.profilePicUrl">
+              {{ getInitial(currentUser.fullName || currentUser.username) }}
+            </ng-container>
+          </div>
+          <div>
+            <div class="fw-bold">{{ currentUser.fullName }}</div>
+            <div class="text-muted" style="font-size:0.85rem">&#64;{{ currentUser.username }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-card" *ngIf="suggestedUsers.length > 0">
+        <h6><i class="bi bi-person-plus me-1"></i> Suggested Users</h6>
+        <div *ngFor="let user of suggestedUsers" class="d-flex align-items-center justify-content-between mb-3">
+          <div class="d-flex align-items-center gap-2" style="cursor:pointer" (click)="goToProfile(user.userId)">
+            <div class="avatar avatar-sm">{{ getInitial(user.fullName || user.username) }}</div>
+            <div>
+              <div style="font-size:0.9rem; font-weight:600">{{ user.fullName }}</div>
+              <div class="text-muted" style="font-size:0.78rem">&#64;{{ user.username }}</div>
+            </div>
+          </div>
+          <button class="btn btn-sm btn-outline-primary" style="font-size:0.8rem" (click)="followSuggestion(user.userId)">
+            Follow
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-card" *ngIf="trendingHashtags.length > 0">
+        <h6><i class="bi bi-hash me-1"></i> Trending Hashtags</h6>
+        <button
+          *ngFor="let hashtag of trendingHashtags"
+          type="button"
+          class="trending-tag-btn"
+          (click)="onHashtagClick(hashtag.tag)"
+        >
+          <span>{{ hashtag.tag }}</span>
+          <small>{{ hashtag.usageCount }} posts</small>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="story-viewer-backdrop" *ngIf="activeStory" (click)="closeStory()">
+  <div class="story-viewer-modal" (click)="$event.stopPropagation()">
+    <button class="story-viewer-close" type="button" (click)="closeStory()">
+      <i class="bi bi-x-lg"></i>
+    </button>
+    <div class="story-viewer-header">
+      <div class="avatar avatar-sm overflow-hidden">
+        <img
+          *ngIf="activeStory.authorProfilePicUrl"
+          [src]="activeStory.authorProfilePicUrl"
+          [alt]="activeStory.authorName"
+          style="width:100%; height:100%; object-fit:cover"
+        >
+        <ng-container *ngIf="!activeStory.authorProfilePicUrl">
+          {{ getInitial(activeStory.authorName) }}
+        </ng-container>
+      </div>
+      <div>
+        <div class="story-viewer-name">{{ activeStory.authorName }}</div>
+        <div class="post-time">{{ formatTime(activeStory.createdAt) }}</div>
+      </div>
+      <button
+        *ngIf="activeStory.authorId === currentUser?.userId"
+        class="btn btn-sm btn-outline-danger ms-auto"
+        type="button"
+        (click)="deleteStory(activeStory); $event.stopPropagation()"
+      >
+        <i class="bi bi-trash3 me-1"></i> Delete
+      </button>
+    </div>
+    <div class="story-viewer-meta">
+      <i class="bi bi-eye me-1"></i> {{ activeStory.viewsCount }} views
+    </div>
+    <div class="story-viewer-caption" *ngIf="activeStory.caption">{{ activeStory.caption }}</div>
+    <img *ngIf="activeStory.mediaType === 'image'" [src]="activeStory.mediaUrl" alt="Story media" class="story-viewer-media">
+    <video *ngIf="activeStory.mediaType === 'video'" [src]="activeStory.mediaUrl" controls autoplay class="story-viewer-media"></video>
+  </div>
+</div>
